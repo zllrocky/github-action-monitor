@@ -50,12 +50,13 @@ class WorkflowRun(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     repository: Mapped[str]
-    git_number: Mapped[int]
-    __table_args__ = (UniqueConstraint('repository',
-                                       'git_number',
-                                       name='unique_repo_git_number'),
-                      )
+    run_number: Mapped[int]
     workflow_name: Mapped[str]
+    __table_args__ = (UniqueConstraint('repository',
+                                       'workflow_name',
+                                       'run_number',
+                                       name='unique_repo_run_number'),
+                      )
     branch: Mapped[str]
     commit_sha: Mapped[str]
     status: Mapped[str | None]

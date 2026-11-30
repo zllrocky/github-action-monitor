@@ -1,75 +1,74 @@
 import asyncio
-import asyncpg
-import aio_pika
-import redis.asyncio
-from fastapi import APIRouter, Response, status
-from app.core.config import get_settings
+import logging
 
+from fastapi import APIRouter, Request, Response, status
+from sqlalchemy import text
+
+logger = logging.getLogger(__name__)
 health_router = APIRouter()
 
+CHECK_TIMEOUT_SEC = 1.0
 
-async def _check_postgres(dsn: str) -> bool:
-    normalized_dsn = dsn.replace("postgresql+asyncpg://", "postgresql://", 1)
-    conn = await asyncpg.connect(dsn=normalized_dsn)
+
+async def check_postgres(request: Request) -> str:
+    engine = request.app.state.engine
+
+    async def ping() -> None:
+        async with engine.connect() as conn:
+            await conn.execute(text('SELECT 1'))
+
     try:
-        await conn.execute('SELECT 1')
-        return True
-    finally:
-        await conn.close()
-
-
-async def check_postgres(dsn: str) -> bool:
-    try:
-        return await asyncio.wait_for(_check_postgres(dsn), timeout=1.0)
+        await asyncio.wait_for(ping(), timeout=CHECK_TIMEOUT_SEC)
+        return 'ok'
     except Exception:
-        return False
+        logger.exception('health check failed: postgres')
+        return 'error'
 
 
-async def _check_redis(url: str) -> bool:
-    client = redis.asyncio.from_url(url)
+async def check_redis(request: Request) -> str:
+    client = request.app.state.redis
     try:
-        pong = await client.ping()
-        return bool(pong)
-    finally:
-        await client.close()
-
-
-async def check_redis(url: str) -> bool:
-    try:
-        return await asyncio.wait_for(_check_redis(url), timeout=1.0)
+        pong = await asyncio.wait_for(client.ping(), timeout=CHECK_TIMEOUT_SEC)
+        return 'ok' if pong else 'error'
     except Exception:
-        return False
+        logger.exception('health check failed: redis')
+        return 'error'
 
 
-async def _check_rabbitmq(url: str) -> bool:
-    conn = await aio_pika.connect(url)
+async def check_rabbitmq(request: Request) -> str:
+    conn = request.app.state.rabbitmq
+
+    async def ping() -> None:
+        if conn.is_closed:
+            raise RuntimeError('RabbitMQ connection is closed')
+        async with conn.channel():
+            pass
+
     try:
-        return not conn.is_closed
-    finally:
-        await conn.close()
-
-
-async def check_rabbitmq(url: str) -> bool:
-    try:
-        return await asyncio.wait_for(_check_rabbitmq(url), timeout=1.0)
+        await asyncio.wait_for(ping(), timeout=CHECK_TIMEOUT_SEC)
+        return 'ok'
     except Exception:
-        return False
+        logger.exception('health check failed: rabbitmq')
+        return 'error'
 
 
-@health_router.get("/health")
-async def get_health(response: Response):
-    settings = get_settings()
+@health_router.get('/health')
+async def get_health(request: Request, response: Response):
+    postgres_status, redis_status, rabbitmq_status = await asyncio.gather(
+        check_postgres(request),
+        check_redis(request),
+        check_rabbitmq(request),
+    )
 
-    checks = [
-        ('postgres', lambda: check_postgres(settings.POSTGRES_DSN)),
-        ('redis', lambda: check_redis(settings.REDIS_URL)),
-        ('rabbitmq', lambda: check_rabbitmq(settings.RABBITMQ_URL)),
-    ]
+    dependencies = {
+        'postgres': postgres_status,
+        'redis': redis_status,
+        'rabbitmq': rabbitmq_status,
+    }
 
-    for name, make_cor in checks:
-        ok = await make_cor()
-        if not ok:
-            response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-            return {'status': 'error', 'dependency': name}
+    if any(val != 'ok' for val in dependencies.values()):
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return {'status': 'error', 'dependencies': dependencies}
+
     response.status_code = status.HTTP_200_OK
-    return {'status': 'ok'}
+    return {'status': 'ok', 'dependencies': dependencies}

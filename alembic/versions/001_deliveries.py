@@ -43,14 +43,14 @@ def upgrade() -> None:
     op.create_table('workflow_runs',
     sa.Column('id', sa.Integer(), nullable=False),
     sa.Column('repository', sa.String(), nullable=False),
-    sa.Column('git_number', sa.Integer(), nullable=False),
+    sa.Column('run_number', sa.Integer(), nullable=False),
     sa.Column('workflow_name', sa.String(), nullable=False),
     sa.Column('branch', sa.String(), nullable=False),
     sa.Column('commit_sha', sa.String(), nullable=False),
     sa.Column('status', sa.String(), nullable=True),
     sa.Column('http_url', sa.String(), nullable=False),
     sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('repository', 'git_number', name='unique_repo_git_number')
+    sa.UniqueConstraint('repository', 'run_number', name='unique_repo_run_number')
     )
     op.create_table('delivery_steps',
     sa.Column('id', sa.Integer(), nullable=False),
