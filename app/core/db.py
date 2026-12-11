@@ -1,4 +1,4 @@
-from typing import AsyncGenerator
+from typing import AsyncGenerator, TYPE_CHECKING, Any
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase
 
@@ -19,7 +19,11 @@ async def get_session() -> AsyncGenerator[AsyncSession, None]:
         except Exception:
             await session.rollback()
             raise
+        finally:
+            await session.close()
 
 
 class Base(DeclarativeBase):
-    pass
+    if TYPE_CHECKING:
+        def __init__(self, **kwargs: Any) -> None:
+            super().__init__(**kwargs)

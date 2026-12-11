@@ -5,7 +5,7 @@ from fastapi import APIRouter, Request, Response, status
 from sqlalchemy import text
 
 logger = logging.getLogger(__name__)
-health_router = APIRouter()
+health_router = APIRouter(prefix="/health", tags=["health"])
 
 CHECK_TIMEOUT_SEC = 1.0
 
@@ -61,7 +61,7 @@ async def get_health(request: Request, response: Response):
     )
 
     dependencies = {
-        'postgres': postgres_status,
+        'postgres': postgres_status,    
         'redis': redis_status,
         'rabbitmq': rabbitmq_status,
     }
