@@ -9,7 +9,6 @@ from alembic import context
 
 from app.core.config import get_settings
 from app.core.db import Base
-from app.deliveries.models import WebhookDelivery, WorkflowRun, JiraLink, DeliveryStep
 
 settings = get_settings()
 

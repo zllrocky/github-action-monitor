@@ -1,5 +1,5 @@
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 from sqlalchemy import DateTime, func, UniqueConstraint, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
@@ -8,7 +8,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from app.core.db import Base
 
 
-class WebhookDeliveryStatus(str, Enum):
+class WebhookDeliveryStatus(StrEnum):
     ACCEPTED = 'accepted'
     IGNORED = 'ignored'
     QUEUED = 'queued'
@@ -16,18 +16,18 @@ class WebhookDeliveryStatus(str, Enum):
     FAILED = 'failed'
 
 
-class JiraLinkStatus(str, Enum):
+class JiraLinkStatus(StrEnum):
     OPEN = 'open'
     CLOSED = 'closed'
 
 
-class DeliveryStepStatus(str, Enum):
+class DeliveryStepStatus(StrEnum):
     PENDING = 'pending'
     SENT = 'sent'
     FAILED = 'failed'
 
 
-class DeliveryChannel(str, Enum):
+class DeliveryChannel(StrEnum):
     TELEGRAM = "telegram"
     JIRA = "jira"
 
@@ -36,7 +36,7 @@ class WebhookDelivery(Base):
     __tablename__ = 'webhook_deliveries'
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    github_delivery_id: Mapped[str] = mapped_column(unique=True)
+    delivery_id: Mapped[str] = mapped_column(unique=True)
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True),
                                                   server_default=func.now())

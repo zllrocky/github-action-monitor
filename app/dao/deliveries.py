@@ -2,7 +2,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert
 
-from app.deliveries.models import WebhookDelivery
+from app.models.deliveries import WebhookDelivery
 
 
 async def insert_delivery(session: AsyncSession,
