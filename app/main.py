@@ -4,6 +4,7 @@ import aio_pika
 import redis.asyncio as redis
 from fastapi import FastAPI
 from app.routers.health import health_router
+from app.routers.webhooks import webhooks_router
 from app.core.db import engine
 from app.core.config import get_settings, setup_logging
 
@@ -27,4 +28,5 @@ def create_app():
     setup_logging(settings.LOG_LEVEL)
     app = FastAPI(lifespan=lifespan)
     app.include_router(health_router)
+    app.include_router(webhooks_router)
     return app
