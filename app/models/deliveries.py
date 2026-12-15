@@ -17,6 +17,7 @@ class WorkflowRunConclusion(StrEnum):
     NEUTRAL = 'neutral'
     ACTION_REQUIRED = 'action_required'
     STALE = 'stale'
+    STARTUP_FAILURE = 'startup_failure'
 
 
 class WebhookDeliveryStatus(StrEnum):
