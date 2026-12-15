@@ -1,11 +1,22 @@
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
-from sqlalchemy import DateTime, func, UniqueConstraint, ForeignKey, String
+from sqlalchemy import DateTime, func, UniqueConstraint, ForeignKey, String, Enum
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.dialects.postgresql import JSONB
 
 from app.core.db import Base
+
+
+class WorkflowRunConclusion(StrEnum):
+    SUCCESS = 'success'
+    FAILURE = 'failure'
+    CANCELLED = 'cancelled'
+    SKIPPED = 'skipped'
+    TIMED_OUT = 'timed_out'
+    NEUTRAL = 'neutral'
+    ACTION_REQUIRED = 'action_required'
+    STALE = 'stale'
 
 
 class WebhookDeliveryStatus(StrEnum):
@@ -32,52 +43,76 @@ class DeliveryChannel(StrEnum):
     JIRA = "jira"
 
 
+def pg_enum(enum_cls: type[StrEnum]) -> Enum:
+    return Enum(
+        enum_cls,
+        native_enum=False,
+        length=32,
+        create_constraint=True,
+        values_callable=lambda obj: [item.value for item in obj],
+    )
+
+
+def enum_column(enum_cls: type[StrEnum], default: StrEnum):
+    return mapped_column(
+        pg_enum(enum_cls),
+        default=default,
+        server_default=default.value,
+    )
+
+
 class WebhookDelivery(Base):
     __tablename__ = 'webhook_deliveries'
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    delivery_id: Mapped[str] = mapped_column(unique=True)
+    delivery_id: Mapped[str] = mapped_column(String(64), unique=True)
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True),
                                                   server_default=func.now())
-    status: Mapped[WebhookDeliveryStatus] = mapped_column(
-        String(32),
-        default=WebhookDeliveryStatus.ACCEPTED)
+
+    status: Mapped[WebhookDeliveryStatus] = enum_column(
+        WebhookDeliveryStatus,
+        WebhookDeliveryStatus.ACCEPTED,
+    )
 
 
 class WorkflowRun(Base):
     __tablename__ = 'workflow_runs'
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    repository: Mapped[str]
+    repository: Mapped[str] = mapped_column(String(255))
     run_number: Mapped[int]
-    workflow_name: Mapped[str]
+    workflow_name: Mapped[str] = mapped_column(String(255))
     __table_args__ = (UniqueConstraint('repository',
                                        'workflow_name',
                                        'run_number',
                                        name='unique_repo_run_number'),
                       )
-    branch: Mapped[str]
-    commit_sha: Mapped[str]
-    status: Mapped[str | None]
-    http_url: Mapped[str]
+    branch: Mapped[str] = mapped_column(String(255))
+    commit_sha: Mapped[str] = mapped_column(String(64))
+    status: Mapped[WorkflowRunConclusion | None] = mapped_column(
+        pg_enum(WorkflowRunConclusion)
+    )
+    http_url: Mapped[str] = mapped_column(String(512))
 
 
 class JiraLink(Base):
     __tablename__ = 'jira_links'
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    repository: Mapped[str]
-    workflow_name: Mapped[str]
-    commit_sha: Mapped[str]
+    repository: Mapped[str] = mapped_column(String(255))
+    workflow_name: Mapped[str] = mapped_column(String(255))
+    commit_sha: Mapped[str] = mapped_column(String(64))
     __table_args__ = (UniqueConstraint('repository',
                                        'workflow_name',
                                        'commit_sha',
                                        name='unique_repo_flowname_sha'),
                       )
-    key_jira: Mapped[str]
-    status: Mapped[JiraLinkStatus] = mapped_column(String(32),
-                                                   default=JiraLinkStatus.OPEN)
+    key_jira: Mapped[str] = mapped_column(String(32))
+    status: Mapped[JiraLinkStatus] = enum_column(
+        JiraLinkStatus,
+        JiraLinkStatus.OPEN
+    )
 
 
 class DeliveryStep(Base):
@@ -85,13 +120,13 @@ class DeliveryStep(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     workflow_run_id: Mapped[int] = mapped_column(ForeignKey('workflow_runs.id'))
-    channel: Mapped[DeliveryChannel] = mapped_column(String(32))
+    channel: Mapped[DeliveryChannel] = mapped_column(pg_enum(DeliveryChannel))
     __table_args__ = (UniqueConstraint('workflow_run_id',
                                        'channel',
                                        name='unique_launch_channel'),
                       )
-    status: Mapped[DeliveryStepStatus] = mapped_column(
-        String(32),
-        default=DeliveryStepStatus.PENDING)
+    status: Mapped[DeliveryStepStatus] = enum_column(
+        DeliveryStepStatus,
+        DeliveryStepStatus.PENDING)
     attempt_counter: Mapped[int] = mapped_column(default=0)
     last_error_txt: Mapped[str | None]

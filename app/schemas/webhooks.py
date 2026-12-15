@@ -1,31 +1,30 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from enum import StrEnum
 
-class ActionStatus(StrEnum):
-    COMPLETED = 'completed'
-    IN_PROGRESS = 'in_progress'
+class WorkflowRunAction(StrEnum):
     REQUESTED = 'requested'
+    IN_PROGRESS = 'in_progress'
+    COMPLETED = 'completed'
 
 
 class RepositorySchema(BaseModel):
     model_config = ConfigDict(extra='ignore')
-    full_name: str
+    full_name: str = Field(min_length=1)
 
 
 class WorkFlowRunSchema(BaseModel):
     model_config = ConfigDict(extra='ignore')
-    id: int
     run_number: int
-    name: str
+    name: str = Field(min_length=1)
     head_branch: str | None = None
     head_sha: str
     status: str
     conclusion: str | None = None
-    html_url: str
+    html_url: str = Field(min_length=1)
 
 
 class WorkflowRunPayload(BaseModel):
     model_config = ConfigDict(extra="ignore")
-    action: str
+    action: WorkflowRunAction
     workflow_run: WorkFlowRunSchema
     repository: RepositorySchema

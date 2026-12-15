@@ -2,6 +2,7 @@ import json
 import logging
 
 from fastapi import APIRouter, Request, Response, HTTPException, Depends, Header
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.webhooks import process_github_webhook
@@ -37,18 +38,30 @@ async def github_webhook(
         logger.warning('Invalid JSON payload for delivery_id=%s', x_github_delivery)
         raise HTTPException(status_code=400, detail="Invalid JSON payload")
 
-    if not isinstance(payload, dict) or not x_github_delivery:
-        logger.warning('Missing delivery_id or invalid payload structure')
-        raise HTTPException(status_code=400, detail="Missing delivery ID or invalid payload structure")
+    if not isinstance(payload, dict):
+        logger.warning('Invalid payload structure')
+        raise HTTPException(status_code=400, detail="Invalid payload structure")
+
+    if not x_github_delivery:
+        logger.warning('Missing delivery_id')
+        raise HTTPException(status_code=400,
+                            detail="Missing delivery ID")
 
     logger.info('Webhook accepted: event=%s, delivery_id=%s', x_github_event,
                 x_github_delivery)
 
-    status_code = await process_github_webhook(
-        session=session,
-        event_type=x_github_event,
-        delivery_id=x_github_delivery,
-        raw_payload=payload,
-    )
+    try:
+        status_code = await process_github_webhook(
+            session=session,
+            event_type=x_github_event,
+            delivery_id=x_github_delivery,
+            raw_payload=payload,
+        )
+    except ValidationError:
+        logger.info(
+            'Invalid workflow_run payload for delivery_id=%s',
+            x_github_delivery,
+        )
+        raise HTTPException(status_code=400, detail="Invalid workflow_run payload")
 
     return Response(status_code=status_code)

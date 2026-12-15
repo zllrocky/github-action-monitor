@@ -1,9 +1,8 @@
 import logging
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.deliveries import WebhookDelivery, WorkflowRun, WebhookDeliveryStatus
+from app.dao.deliveries import insert_delivery, upsert_workflow_run
 from app.schemas.webhooks import WorkflowRunPayload
 
 logger = logging.getLogger(__name__)
@@ -20,59 +19,37 @@ async def process_github_webhook(
         and raw_payload.get('action') == 'completed'
     )
 
+    is_inserted = await insert_delivery(session, delivery_id, raw_payload)
+    if not is_inserted:
+        return 200
+
     if not is_target_event:
-        async with session.begin():
-            existing = await session.scalar(
-                select(WebhookDelivery).where(WebhookDelivery.delivery_id == delivery_id)
-            )
-            if not existing:
-                session.add(
-                    WebhookDelivery(
-                        delivery_id=delivery_id,
-                        payload=raw_payload,
-                        status=WebhookDeliveryStatus.IGNORED,
-                    )
-                )
         logger.info(
             'Webhook ignored: event=%s, action=%s, delivery_id=%s',
             event_type,
             raw_payload.get('action'),
             delivery_id,
         )
-        return 202
+        return 200
 
     parsed = WorkflowRunPayload.model_validate(raw_payload)
 
-    async with session.begin():
-        existing_delivery = await session.scalar(
-            select(WebhookDelivery).where(WebhookDelivery.delivery_id == delivery_id)
-        )
-        if existing_delivery:
-            logger.info(
-                'Duplicate delivery skipped: delivery_id=%s',
-                delivery_id
-            )
-            return 200
+    run = parsed.workflow_run
 
-        delivery = WebhookDelivery(
-            delivery_id=delivery_id,
-            payload=raw_payload,
-            status=WebhookDeliveryStatus.ACCEPTED,
-        )
-        workflow_run = WorkflowRun(
-            repository=parsed.repository.full_name,
-            run_number=parsed.workflow_run.run_number,
-            workflow_name=parsed.workflow_run.name,
-            branch=parsed.workflow_run.head_branch or 'unknown',
-            commit_sha=parsed.workflow_run.head_sha,
-            status=parsed.workflow_run.conclusion,
-            http_url=parsed.workflow_run.html_url,
-        )
-        session.add_all([delivery, workflow_run])
+    await upsert_workflow_run(
+        session,
+        repository=parsed.repository.full_name,
+        run_number=run.run_number,
+        workflow_name=run.name,
+        branch=run.head_branch or 'unknown',
+        commit_sha=run.head_sha,
+        status=run.conclusion,
+        http_url=run.html_url,
+    )
     logger.info(
-        'Workflow run saved: repo=%s, run_number=%s, delivery_id=%s',
+        'workflow run saved repo=%s run_number=%s delivery_id=%s',
         parsed.repository.full_name,
-        parsed.workflow_run.run_number,
+        run.run_number,
         delivery_id,
     )
-    return 200
+    return 202
