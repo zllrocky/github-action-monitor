@@ -25,7 +25,8 @@ async def upsert_workflow_run(
         repository: str,
         run_number: int,
         workflow_name: str,
-        branch: str,
+        workflow_path: str,
+        branch: str | None,
         commit_sha: str,
         status: str | None,
         http_url: str,
@@ -34,14 +35,16 @@ async def upsert_workflow_run(
         repository=repository,
         run_number=run_number,
         workflow_name=workflow_name,
+        workflow_path=workflow_path,
         branch=branch,
         commit_sha=commit_sha,
         status=status,
         http_url=http_url,
     )
     query = stmt.on_conflict_do_update(
-        index_elements=['repository', 'workflow_name', 'run_number'],
+        index_elements=['repository', 'workflow_path', 'run_number'],
         set_={
+            'workflow_name': stmt.excluded.workflow_name,
             'branch': stmt.excluded.branch,
             'commit_sha': stmt.excluded.commit_sha,
             'status': stmt.excluded.status,

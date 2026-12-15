@@ -1,5 +1,9 @@
-from pydantic import BaseModel, ConfigDict, Field
 from enum import StrEnum
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.models.deliveries import WorkflowRunConclusion
+
 
 class WorkflowRunAction(StrEnum):
     REQUESTED = 'requested'
@@ -16,10 +20,10 @@ class WorkFlowRunSchema(BaseModel):
     model_config = ConfigDict(extra='ignore')
     run_number: int
     name: str = Field(min_length=1)
+    path: str = Field(min_length=1, max_length=255)
     head_branch: str | None = None
-    head_sha: str
-    status: str
-    conclusion: str | None = None
+    head_sha: str = Field(min_length=1, max_length=64)
+    conclusion: WorkflowRunConclusion | None = None
     html_url: str = Field(min_length=1)
 
 

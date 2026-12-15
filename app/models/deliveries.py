@@ -17,6 +17,7 @@ class WorkflowRunConclusion(StrEnum):
     NEUTRAL = 'neutral'
     ACTION_REQUIRED = 'action_required'
     STALE = 'stale'
+    STARTUP_FAILURE = 'startup_failure'
 
 
 class WebhookDeliveryStatus(StrEnum):
@@ -83,17 +84,22 @@ class WorkflowRun(Base):
     repository: Mapped[str] = mapped_column(String(255))
     run_number: Mapped[int]
     workflow_name: Mapped[str] = mapped_column(String(255))
-    __table_args__ = (UniqueConstraint('repository',
-                                       'workflow_name',
-                                       'run_number',
-                                       name='unique_repo_run_number'),
-                      )
-    branch: Mapped[str] = mapped_column(String(255))
+    workflow_path: Mapped[str] = mapped_column(String(255))
+    branch: Mapped[str | None] = mapped_column(String(255))
     commit_sha: Mapped[str] = mapped_column(String(64))
     status: Mapped[WorkflowRunConclusion | None] = mapped_column(
         pg_enum(WorkflowRunConclusion)
     )
     http_url: Mapped[str] = mapped_column(String(512))
+
+    __table_args__ = (
+        UniqueConstraint(
+            'repository',
+            'workflow_path',
+            'run_number',
+            name='unique_repo_run_number',
+        ),
+    )
 
 
 class JiraLink(Base):
@@ -119,7 +125,9 @@ class DeliveryStep(Base):
     __tablename__ = 'delivery_steps'
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    workflow_run_id: Mapped[int] = mapped_column(ForeignKey('workflow_runs.id'))
+    workflow_run_id: Mapped[int] = mapped_column(
+        ForeignKey('workflow_runs.id', ondelete='CASCADE'),
+    )
     channel: Mapped[DeliveryChannel] = mapped_column(pg_enum(DeliveryChannel))
     __table_args__ = (UniqueConstraint('workflow_run_id',
                                        'channel',
@@ -128,5 +136,8 @@ class DeliveryStep(Base):
     status: Mapped[DeliveryStepStatus] = enum_column(
         DeliveryStepStatus,
         DeliveryStepStatus.PENDING)
-    attempt_counter: Mapped[int] = mapped_column(default=0)
+    attempt_counter: Mapped[int] = mapped_column(
+        default=0,
+        server_default='0',
+    )
     last_error_txt: Mapped[str | None]
