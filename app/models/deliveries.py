@@ -83,17 +83,18 @@ class WorkflowRun(Base):
     repository: Mapped[str] = mapped_column(String(255))
     run_number: Mapped[int]
     workflow_name: Mapped[str] = mapped_column(String(255))
-    __table_args__ = (UniqueConstraint('repository',
-                                       'workflow_name',
-                                       'run_number',
-                                       name='unique_repo_run_number'),
-                      )
-    branch: Mapped[str] = mapped_column(String(255))
+    workflow_path: Mapped[str] = mapped_column(String(255))
+    branch: Mapped[str | None] = mapped_column(String(255))
     commit_sha: Mapped[str] = mapped_column(String(64))
     status: Mapped[WorkflowRunConclusion | None] = mapped_column(
         pg_enum(WorkflowRunConclusion)
     )
     http_url: Mapped[str] = mapped_column(String(512))
+    __table_args__ = (UniqueConstraint('repository',
+                                       'workflow_path',
+                                       'run_number',
+                                       name='unique_repo_run_number'),
+                      )
 
 
 class JiraLink(Base):

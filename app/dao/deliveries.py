@@ -8,11 +8,12 @@ from app.models.deliveries import WebhookDelivery, WorkflowRun
 async def insert_delivery(
         session: AsyncSession,
         delivery_id: str,
-        payload: dict[str, Any]
+        payload: dict[str, Any],
+        status: WebhookDelivery
 ) -> bool:
     query = (
         insert(WebhookDelivery)
-        .values(delivery_id=delivery_id, payload=payload)
+        .values(delivery_id=delivery_id, payload=payload, status=status)
         .on_conflict_do_nothing(index_elements=["delivery_id"])
     ).returning(WebhookDelivery.id)
 
