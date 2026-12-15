@@ -16,11 +16,12 @@ class WorkFlowRunSchema(BaseModel):
     model_config = ConfigDict(extra='ignore')
     run_number: int
     name: str = Field(min_length=1)
-    head_branch: str | None = None
+    head_branch: str
     head_sha: str
     status: str
     conclusion: str | None = None
     html_url: str = Field(min_length=1)
+    workflow_path: str
 
 
 class WorkflowRunPayload(BaseModel):

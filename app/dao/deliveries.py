@@ -30,6 +30,7 @@ async def upsert_workflow_run(
         commit_sha: str,
         status: str | None,
         http_url: str,
+        workflow_path: str,
 ) -> None:
     stmt = insert(WorkflowRun).values(
         repository=repository,
@@ -39,6 +40,7 @@ async def upsert_workflow_run(
         commit_sha=commit_sha,
         status=status,
         http_url=http_url,
+        workflow_path=workflow_path,
     )
     query = stmt.on_conflict_do_update(
         index_elements=['repository', 'workflow_name', 'run_number'],
