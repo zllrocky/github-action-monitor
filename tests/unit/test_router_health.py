@@ -1,8 +1,7 @@
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
-from fastapi import Response
 
-from app.routers.health import check_postgres, check_rabbitmq, check_redis, get_health
+from app.routers.health import check_postgres, check_rabbitmq, check_redis
 
 
 @pytest.mark.asyncio
@@ -116,8 +115,8 @@ async def test_check_rabbitmq_except():
         ('ok', 'ok', 'error', 503, 'error'),
     ]
 )
-@pytest.mark.asyncio
-async def test_check_get_health(
+def test_check_get_health(
+        client,
         postgres_status,
         redis_status,
         rabbitmq_status,
@@ -138,17 +137,15 @@ async def test_check_get_health(
             new=AsyncMock(return_value=rabbitmq_status)
         )
     ):
-        response = Response()
-        request = AsyncMock()
 
-        result = await get_health(request, response)
+        response = client.get('/health')
 
-        assert response.status_code == http_expected
-        assert result == {
-            'status': status_expected,
-            'dependencies': {
-                'postgres': postgres_status,
-                'redis': redis_status,
-                'rabbitmq': rabbitmq_status,
-            },
-        }
+    assert response.status_code == http_expected
+    assert response.json() == {
+        'status': status_expected,
+        'dependencies': {
+            'postgres': postgres_status,
+            'redis': redis_status,
+            'rabbitmq': rabbitmq_status,
+        },
+    }
