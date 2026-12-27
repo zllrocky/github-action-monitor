@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.deliveries import WorkflowRunConclusion
 
+
 class WorkflowRunAction(StrEnum):
     REQUESTED = 'requested'
     IN_PROGRESS = 'in_progress'

@@ -1,7 +1,11 @@
 import hashlib
 import hmac
 
-def is_valid_signature(raw_body: bytes, secret: str, signature_header: str | None) -> bool:
+
+def is_valid_signature(
+        raw_body: bytes, secret: str,
+        signature_header: str | None
+) -> bool:
     if not signature_header or not signature_header.startswith('sha256='):
         return False
 

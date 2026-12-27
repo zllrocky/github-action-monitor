@@ -21,7 +21,9 @@ async def process_github_webhook(
     )
 
     if not is_target_event:
-        is_inserted = await insert_delivery(session, delivery_id, raw_payload, WebhookDeliveryStatus.IGNORED)
+        is_inserted = await insert_delivery(
+            session, delivery_id, raw_payload, WebhookDeliveryStatus.IGNORED
+        )
         if not is_inserted:
             return 200
 

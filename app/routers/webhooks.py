@@ -14,6 +14,7 @@ logger = logging.getLogger(__name__)
 webhooks_router = APIRouter(prefix="/webhooks", tags=["webhooks"])
 settings = get_settings()
 
+
 @webhooks_router.post('/github')
 async def github_webhook(
         request: Request,
@@ -24,18 +25,25 @@ async def github_webhook(
 ) -> Response:
 
     raw_body = await request.body()
-    if not is_valid_signature(raw_body, settings.GITHUB_WEBHOOK_SECRET, x_hub_signature_256):
-        logger.warning('Invalid signature for delivery_id=%s', x_github_delivery)
-        raise  HTTPException(status_code=401, detail="Invalid signature")
+    if not is_valid_signature(
+            raw_body, settings.GITHUB_WEBHOOK_SECRET, x_hub_signature_256
+    ):
+        logger.warning('Invalid signature for delivery_id=%s',
+                       x_github_delivery)
+        raise HTTPException(status_code=401, detail="Invalid signature")
 
     if x_github_event == 'ping':
-        logger.info('GitHub ping received: delivery_id=%s', x_github_delivery)
+        logger.info(
+            'GitHub ping received: delivery_id=%s', x_github_delivery
+        )
         return Response(status_code=200)
 
     try:
         payload = json.loads(raw_body)
     except json.JSONDecodeError:
-        logger.warning('Invalid JSON payload for delivery_id=%s', x_github_delivery)
+        logger.warning(
+            'Invalid JSON payload for delivery_id=%s', x_github_delivery
+        )
         raise HTTPException(status_code=400, detail="Invalid JSON payload")
 
     if not isinstance(payload, dict):
