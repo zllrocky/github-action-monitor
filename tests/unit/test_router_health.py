@@ -1,5 +1,6 @@
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
+from fastapi.testclient import TestClient
 
 from app.routers.health import check_postgres, check_rabbitmq, check_redis
 
@@ -116,12 +117,12 @@ async def test_check_rabbitmq_except():
     ]
 )
 def test_check_get_health(
-        client,
-        postgres_status,
-        redis_status,
-        rabbitmq_status,
-        http_expected,
-        status_expected
+        client: TestClient,
+        postgres_status: str,
+        redis_status: str,
+        rabbitmq_status: str,
+        http_expected: int,
+        status_expected: str
 ):
     with (
         patch(
