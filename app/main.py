@@ -7,6 +7,7 @@ from app.routers.health import health_router
 from app.routers.webhooks import webhooks_router
 from app.core.db import engine
 from app.core.config import get_settings, setup_logging
+from app.queue.producer import declare_queue
 
 settings = get_settings()
 
@@ -16,6 +17,7 @@ async def lifespan(app: FastAPI):
     app.state.engine = engine
     app.state.redis = redis.from_url(settings.REDIS_URL)
     app.state.rabbitmq = await aio_pika.connect_robust(settings.RABBITMQ_URL)
+    await declare_queue(app.state.rabbitmq)
 
     yield
 

@@ -52,7 +52,7 @@ async def check_rabbitmq(request: Request) -> str:
         return 'error'
 
 
-@health_router.get('/health')
+@health_router.get('')
 async def get_health(request: Request, response: Response):
     postgres_status, redis_status, rabbitmq_status = await asyncio.gather(
         check_postgres(request),
@@ -61,7 +61,7 @@ async def get_health(request: Request, response: Response):
     )
 
     dependencies = {
-        'postgres': postgres_status,    
+        'postgres': postgres_status,
         'redis': redis_status,
         'rabbitmq': rabbitmq_status,
     }
